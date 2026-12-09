@@ -1,0 +1,42 @@
+name: Daily Quantum & arXiv LinkedIn Pipeline
+
+on:
+
+  schedule:
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+
+permissions:
+
+  contents: write
+
+jobs:
+
+  run-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install System Dependencies (ImageMagick)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          sudo sed -i 's/rights="none" pattern="@\*"/rights="read|write" pattern="@*"/' /etc/ImageMagick-6/policy.xml
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install Python Packages
+        run: pip install -r requirements.txt
+      - name: Run Pipeline
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_AUTHORURN: ${{ secrets.LINKEDIN_AUTHORURN }}
+        run: python main.py
+      - name: Save Monthly Progress State
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add roadmap_state.json
+          git commit -m "Update roadmap progress" || exit 0
+          git push
